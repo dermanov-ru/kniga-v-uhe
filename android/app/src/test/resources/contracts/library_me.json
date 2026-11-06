@@ -1,0 +1,17 @@
+{
+  "access": {
+    "decided": 0,
+    "note": null,
+    "requested": null,
+    "state": "approved",
+    "until": null
+  },
+  "can_upload": false,
+  "name": "Слушатель",
+  "owner": false,
+  "role": "reader",
+  "title": "Озвучки Марка",
+  "upload": null,
+  "upload_max_chars": 1500000,
+  "worker": false
+}

@@ -1,0 +1,83 @@
+{
+  "authors": [
+    "Мария Измайлова"
+  ],
+  "chapters": [
+    {
+      "chars": 5000,
+      "done": 0,
+      "duration": 389.0,
+      "n": 1,
+      "size": 3000000,
+      "skip": false,
+      "state": "done",
+      "title": "Глава 1",
+      "total": 0,
+      "url": "/v1/library/files/aaaaaaaaaaaa/1.mp3?exp=0&sig=0",
+      "words": 0
+    },
+    {
+      "chars": 5000,
+      "done": 0,
+      "duration": 496.0,
+      "n": 2,
+      "size": 3000000,
+      "skip": false,
+      "state": "done",
+      "title": "Глава 2",
+      "total": 0,
+      "url": "/v1/library/files/aaaaaaaaaaaa/2.mp3?exp=0&sig=0",
+      "words": 0
+    },
+    {
+      "chars": 5000,
+      "done": 7,
+      "duration": null,
+      "n": 3,
+      "size": null,
+      "skip": false,
+      "state": "running",
+      "title": "Глава 3",
+      "total": 20,
+      "words": 0
+    },
+    {
+      "chars": 5000,
+      "done": 0,
+      "duration": null,
+      "n": 4,
+      "size": null,
+      "skip": false,
+      "state": "new",
+      "title": "Глава 4",
+      "total": 0,
+      "words": 0
+    }
+  ],
+  "chapters_done": 2,
+  "chapters_queued": 0,
+  "chapters_total": 4,
+  "cover": "/v1/library/files/aaaaaaaaaaaa/cover.jpg?exp=0&sig=0",
+  "created": 0,
+  "duration": 885.0,
+  "id": "aaaaaaaaaaaa",
+  "library": "Озвучки Марка",
+  "links_expire": 0,
+  "preview_n": null,
+  "progress": 0.5875,
+  "running": {
+    "done": 7,
+    "n": 3,
+    "title": "Глава 3",
+    "total": 20
+  },
+  "seconds_left": null,
+  "series": "Серия, 1",
+  "shared": true,
+  "size": 6000000,
+  "state": "running",
+  "title": "Собор",
+  "uploader": null,
+  "voice": "alex",
+  "voice_title": "Алекс"
+}

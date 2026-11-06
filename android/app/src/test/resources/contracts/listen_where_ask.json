@@ -1,0 +1,19 @@
+{
+  "advice": "ask",
+  "me": "s:DEVICE",
+  "state": {
+    "active": true,
+    "at": 0,
+    "book": "aaaaaaaaaaaa",
+    "device": "d:DEVICE",
+    "device_name": "Телефон",
+    "jump_n": 1,
+    "jump_pos_ms": 0,
+    "n": 1,
+    "playing": true,
+    "pos_ms": 15000,
+    "pos_now_ms": 0,
+    "speed": 1.0
+  },
+  "step_back_ms": 60000
+}
