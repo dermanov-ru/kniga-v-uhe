@@ -7,40 +7,45 @@ import org.junit.Test
 
 class CatalogScraperTest {
 
-    /** Mirrors the listing markup the site renders for search, author, reader and genre pages. */
+    /**
+     * Mirrors the desktop listing markup (search, author, reader, genre pages).
+     * Classes were renamed `bookkitem` -> `bookitem` in a late-2026 site redesign; these fixtures
+     * track the current markup. The live smoke test ([CatalogLiveSmokeTest]) guards against the next
+     * such rename, which a fixture by definition cannot.
+     */
     private val listing = """
         <html><body>
-        <div class="bookkitem">
-          <a class="bookkitem_cover" href="/book/546-uznik/">
-            <img class="bookkitem_cover_img" src="https://s5.knigavuhe.org/1/covers/546/2-1.jpg" />
+        <div class="bookitem">
+          <a class="bookitem_cover" href="/book/546-uznik/">
+            <img class="bookitem_cover_img" src="https://s5.knigavuhe.org/1/covers/546/2-1.jpg" />
           </a>
-          <div class="bookkitem_right">
-            <div class="bookkitem_name">
-              <a href="/book/546-uznik/" class="bookkitem_name">Узник Азкабана</a>
-              <span class="bookkitem_author">
-                <span class="bookkitem_author_label">автор</span>
-                <a href="/author/dzhoan-rouling/">Дж. К. Роулинг</a>
-              </span>
+          <div class="bookitem_right">
+            <div class="bookitem_name">
+              <a href="/book/546-uznik/" class="bookitem_name">Узник Азкабана</a>
             </div>
-            <div class="bookkitem_genre"><a href="/genre/fantastika/">Фантастика и фэнтези</a></div>
-            <div class="bookkitem_about">Третий год обучения.</div>
-            <div class="bookkitem_meta">
-              <div class="bookkitem_meta_block">
-                <span class="bookkitem_icon -reader"></span>
-                <span class="bookkitem_meta_label">Читает</span>
+            <div class="bookitem_author">
+              <span class="bookitem_author_label">автор</span>
+              <a href="/author/dzhoan-rouling/">Дж. К. Роулинг</a>
+            </div>
+            <div class="bookitem_genre"><a href="/genre/fantastika/">Фантастика и фэнтези</a></div>
+            <div class="bookitem_about">Третий год обучения.</div>
+            <div class="bookitem_meta">
+              <div class="bookitem_meta_block">
+                <span class="bookitem_icon -reader"></span>
+                <span class="bookitem_meta_label">Читает</span>
                 <a href="/reader/kljukvin-aleksandr/">Александр Клюквин</a>
               </div>
-              <div class="bookkitem_meta_block">
-                <span class="bookkitem_icon -time"></span>
-                <span class="bookkitem_meta_time">11 часов 22 минуты</span>
+              <div class="bookitem_meta_block">
+                <span class="bookitem_icon -time"></span>
+                <span class="bookitem_meta_time">11 часов 22 минуты</span>
               </div>
             </div>
           </div>
         </div>
-        <div class="bookkitem">
-          <a class="bookkitem_cover" href="/book/metody-racionalnogo-myshlenija/"></a>
-          <div class="bookkitem_name">
-            <a href="/book/metody-racionalnogo-myshlenija/" class="bookkitem_name">Методы рационального мышления</a>
+        <div class="bookitem">
+          <a class="bookitem_cover" href="/book/metody-racionalnogo-myshlenija/"></a>
+          <div class="bookitem_name">
+            <a href="/book/metody-racionalnogo-myshlenija/" class="bookitem_name">Методы рационального мышления</a>
           </div>
         </div>
         <div class="paginator"><a href="/search/?q=x&page=2">2</a></div>
@@ -72,29 +77,33 @@ class CatalogScraperTest {
     }
 
 
-    /** m.knigavuhe.org renders the same listing as `span.bookkitemm` with a different meta layout. */
+    /**
+     * m.knigavuhe.org renders the same listing as `span.bookitem` with an icon-marked meta layout
+     * and no description. The search page also wraps the matched term in `span.highlight_keyword`
+     * inside the title link, so the fixture keeps it to prove the title is still read whole.
+     */
     private val mobileListing = """
         <html><body><div class="books_list">
-        <span class="bookkitemm" id="book1127">
-          <a class="bookkitem_cover" href="/book/warhammer-40000-kozyr/">
-            <img class="bookkitem_cover_img" src="https://s5.knigavuhe.org/1/covers/1127/2-1.jpg" alt="img" />
+        <span class="bookitem" id="book1127">
+          <a class="bookitem_cover" href="/book/warhammer-40000-kozyr/">
+            <img class="bookitem_cover_img" src="https://p1.knigavuhe.org/5/1/covers/1127/2-1.jpg" alt="img" />
           </a>
-          <span class="bookkitem_right">
-            <div class="bookkitem_name -extend_padding">
-              <a href="/book/warhammer-40000-kozyr/" class="bookkitem_name">Warhammer 40000. Козырь</a>
+          <span class="bookitem_right">
+            <div class="bookitem_name -extend_padding">
+              <a href="/book/warhammer-40000-kozyr/" class="bookitem_name"> <span class="highlight_keyword">Warhammer</span> 40000. Козырь</a>
             </div>
-            <div class="bookkitem_genre -extend_padding"><a href="/genre/fantastika/">Фантастика и фэнтези</a></div>
-            <div class="bookkitem_meta_block -extend_padding">
-              <span class="bookkitem_icon -author"></span>
+            <div class="bookitem_genre -extend_padding"><a href="/genre/fantastika/">Фантастика и фэнтези</a></div>
+            <div class="bookitem_meta_block -extend_padding">
+              <span class="bookitem_icon -author"></span>
               <a href="/author/imodium-general/">Имодиум Генерал</a>
             </div>
-            <div class="bookkitem_meta_block -extend_padding">
-              <span class="bookkitem_icon -reader"></span>
+            <div class="bookitem_meta_block -extend_padding">
+              <span class="bookitem_icon -reader"></span>
               <a href="/reader/ravenhan/">ravenhan</a>
             </div>
-            <div class="bookkitem_meta_block -extend_padding">
-              <span class="bookkitem_icon -time"></span>
-              <span class="bookkitem_meta_time">3 часа 19 минут</span>
+            <div class="bookitem_meta_block -extend_padding">
+              <span class="bookitem_icon -time"></span>
+              <span class="bookitem_meta_time">3 часа 19 минут</span>
             </div>
           </span>
         </span>
@@ -122,13 +131,13 @@ class CatalogScraperTest {
     fun `flags cards that only lead to litres`() {
         val litresCard = """
             <html><body>
-            <span class="bookkitemm" id="book16572">
-              <div class="bookkitem_name"><a href="/book/vojjna-i-mir-2/" class="bookkitem_name">Война и мир</a></div>
-              <div class="bookkitem_meta_block">
-                <span class="bookkitem_icon -reader"></span><a href="/reader/kljukvin-aleksandr/">Александр Клюквин</a>
+            <span class="bookitem" id="book16572">
+              <div class="bookitem_name"><a href="/book/vojjna-i-mir-2/" class="bookitem_name">Война и мир</a></div>
+              <div class="bookitem_meta_block">
+                <span class="bookitem_icon -reader"></span><a href="/reader/kljukvin-aleksandr/">Александр Клюквин</a>
               </div>
-              <div class="bookkitem_meta_block -litres">
-                <span class="bookkitem_icon -litres"></span><span class="bookkitem_litres_icon"></span>
+              <div class="bookitem_meta_block -litres">
+                <span class="bookitem_icon -litres"></span><span class="bookitem_litres_icon"></span>
               </div>
             </span>
             </body></html>
