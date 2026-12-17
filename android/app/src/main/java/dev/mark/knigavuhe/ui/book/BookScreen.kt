@@ -263,8 +263,12 @@ fun BookScreen(
                                 if (own) {
                                     viewModel.playContinue()
                                     // без анимации: прыжок мгновенный, по «Назад» глава уже на виду и подсвечена
-                                    continueUi.chapterIndex?.let { scope.launch { listState.scrollToItem(headerItems + it) } }
-                                    onOpenPlayer()
+                                    val target = continueUi.chapterIndex
+                                    scope.launch {
+                                        // прокрутка в том же кадре, до ухода с экрана: иначе её отменит выход
+                                        target?.let { runCatching { listState.scrollToItem(headerItems + it) } }
+                                        onOpenPlayer()
+                                    }
                                 } else {
                                     viewModel.play()
                                     onOpenPlayer()
