@@ -103,14 +103,16 @@ class PlaybackController(
     /**
      * «Играть» с проверкой места на сервере (только свои книги, ответ не дольше 2 с).
      * chapterId != null — человек выбрал главу сам (explicit): на чужое место не прыгаем.
+     * stepBack — кнопка «Продолжить» экрана книги: своё место — на 10 с раньше
+     * (чужое и так на минуту раньше, это делает сервер). «Играть» в плеере — без отступа.
      */
-    suspend fun startPlay(bookId: Int, chapterId: Int? = null, positionMs: Long? = null) {
+    suspend fun startPlay(bookId: Int, chapterId: Int? = null, positionMs: Long? = null, stepBack: Boolean = false) {
         val sync = listen
         val book = if (OwnIds.isOwn(bookId)) repo.book(bookId)?.path?.let(OwnIds::fromPath) else null
-        if (sync == null || book == null || !sync.connected) return playLocal(bookId, chapterId, positionMs)
+        if (sync == null || book == null || !sync.connected) return playLocal(bookId, chapterId, positionMs, stepBack)
         val explicit = chapterId != null
         when (val action = ListenRules.decide(sync.where(book), explicit)) {
-            PlayAction.Local -> playLocal(bookId, chapterId, positionMs)
+            PlayAction.Local -> playLocal(bookId, chapterId, positionMs, stepBack)
             is PlayAction.Jump -> jumpTo(bookId, action.n, action.posMs,
                 "Продолжаю с места на ${action.device} (глава ${action.fromN}, ${ListenRules.clock(action.fromPosMs)}) — на минуту раньше")
             is PlayAction.Ask -> _ask.value = AskClaim(bookId, book, action.device, chapterId, positionMs)
@@ -140,12 +142,19 @@ class PlaybackController(
         }
     }
 
-    private suspend fun playLocal(bookId: Int, chapterId: Int?, positionMs: Long?) {
+    private suspend fun playLocal(bookId: Int, chapterId: Int?, positionMs: Long?, stepBack: Boolean = false) {
         val resume = chapterId == null && positionMs == null && _state.value.bookId == bookId &&
             withContext(Dispatchers.Main) { player.mediaItemCount > 0 }
-        if (!resume) return open(bookId, chapterId, positionMs, play = true)
+        if (!resume) {
+            if (stepBack && chapterId == null && positionMs == null) {
+                val saved = repo.progress(bookId)
+                return open(bookId, saved?.chapterId, saved?.positionMs?.let(ListenRules::stepBack), play = true)
+            }
+            return open(bookId, chapterId, positionMs, play = true)
+        }
         withContext(Dispatchers.Main) {
             if (player.playbackState == Player.STATE_ENDED && player.hasNextMediaItem()) player.seekToNextMediaItem()
+            else if (stepBack && !player.isPlaying) player.seekTo(ListenRules.stepBack(player.currentPosition))
             _state.value = _state.value.copy(notice = null)
             startSessionHost()
             player.play()

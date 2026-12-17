@@ -7,6 +7,7 @@ import dev.mark.knigavuhe.data.remote.OwnConnection
 import dev.mark.knigavuhe.data.remote.OwnLibraryApi
 import dev.mark.knigavuhe.data.remote.OwnMe
 import kotlinx.serialization.json.Json
+import dev.mark.knigavuhe.sync.ListenRules
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -97,5 +98,17 @@ class ContractTest {
         assertTrue(stop.stop)
         assertEquals("aaaaaaaaaaaa", stop.book)
         assertFalse(stop.by.isBlank())
+    }
+
+    @Test
+    fun journal() {
+        val rows = listen.parseJournal(sample("listen_journal"))
+        assertEquals(listOf("claim", "tick", "play"), rows.map { it.kind })
+        assertEquals("Телефон", rows[1].device)
+        assertEquals(1, rows[1].n)
+        assertEquals(15_000L, rows[1].pos_ms)
+        assertTrue(rows.all { it.applied })
+        assertEquals("перехват · 1. Глава 1 · 00:15",
+            "${ListenRules.journalKind(rows[0])} · ${ListenRules.chapterLabel(rows[0].n, "Глава 1")} · ${ListenRules.clock(rows[0].pos_ms)}")
     }
 }

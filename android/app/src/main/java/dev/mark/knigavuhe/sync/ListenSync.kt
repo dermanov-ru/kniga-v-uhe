@@ -16,6 +16,7 @@ import dev.mark.knigavuhe.data.remote.ClaimBody
 import dev.mark.knigavuhe.data.remote.ClaimReply
 import dev.mark.knigavuhe.data.remote.ListenApi
 import dev.mark.knigavuhe.data.remote.ListenEvent
+import dev.mark.knigavuhe.data.remote.ListenJournalEntry
 import dev.mark.knigavuhe.data.remote.ListenState
 import dev.mark.knigavuhe.data.remote.ListenWhere
 import dev.mark.knigavuhe.data.repo.Settings
@@ -103,6 +104,12 @@ class ListenSync(
     suspend fun last(book: String): ListenWhere? {
         val conn = settings.library.value ?: return null
         return api.last(conn, book)
+    }
+
+    /** null — библиотека не подключена. */
+    suspend fun journal(book: String): List<ListenJournalEntry>? {
+        val conn = settings.library.value ?: return null
+        return api.journal(conn, book)
     }
 
     /** Пока играет своя книга: висим на канале стопа, переподключаемся. */

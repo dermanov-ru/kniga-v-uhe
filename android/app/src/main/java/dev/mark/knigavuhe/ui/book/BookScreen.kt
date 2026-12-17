@@ -1,6 +1,16 @@
 package dev.mark.knigavuhe.ui.book
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.rememberCoroutineScope
+import dev.mark.knigavuhe.data.remote.ListenJournalEntry
+import dev.mark.knigavuhe.sync.ListenRules
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
@@ -118,25 +129,42 @@ fun BookScreen(
         val own = viewModel.isOwn
         val context = LocalContext.current
         LaunchedEffect(own) { viewModel.pollOwn() }
-        LaunchedEffect(own) { viewModel.loadLastListen() }
         val lastListen by viewModel.lastListen.collectAsStateWithLifecycle()
+        val playback by viewModel.playback.collectAsStateWithLifecycle()
+        val continueUi by viewModel.continueUi.collectAsStateWithLifecycle()
+        val journal by viewModel.journal.collectAsStateWithLifecycle()
+        val listState = rememberLazyListState()
+        val scope = rememberCoroutineScope()
+        // своя книга в плеере: строка играющей главы подсвечена, место в кнопке обновляется
+        val here = own && playback.bookId == book.id
+        val playingHere = here && playback.isPlaying
+        // на открытии и после каждой паузы здесь: место с сервера и строка «Последний раз»
+        LaunchedEffect(playingHere) { if (!playingHere) viewModel.loadLastListen() }
+        val status = if (own) ownStatus(book, state.chapters) else null
+        // строк перед списком глав: «Последний раз» + журнал, статус, шапка, кнопки
+        val headerItems = (if (own) 1 else 0) + (if (status != null) 1 else 0) + 2
 
         LazyColumn(
+            state = listState,
             modifier = Modifier.padding(padding).fillMaxSize(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
         ) {
             if (own) {
-                lastListen?.let { line ->
-                    item {
+                item {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         Text(
-                            line,
+                            lastListen ?: "",
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 8.dp),
+                            modifier = Modifier.weight(1f),
                         )
+                        TextButton(onClick = viewModel::openJournal) { Text("Журнал") }
                     }
                 }
-                ownStatus(book, state.chapters)?.let { status ->
+                status?.let { status ->
                     item {
                         Text(
                             status,
@@ -232,13 +260,25 @@ fun BookScreen(
                         Button(
                             enabled = playable,
                             onClick = {
-                                viewModel.play()
-                                onOpenPlayer()
+                                if (own) {
+                                    viewModel.playContinue()
+                                    scope.launch {
+                                        continueUi.chapterIndex?.let { listState.animateScrollToItem(headerItems + it) }
+                                        onOpenPlayer()
+                                    }
+                                } else {
+                                    viewModel.play()
+                                    onOpenPlayer()
+                                }
                             },
                         ) {
                             Icon(Icons.Rounded.PlayArrow, contentDescription = null)
                             Spacer(Modifier.size(6.dp))
-                            Text("Слушать")
+                            Text(
+                                if (own) continueUi.label else "Слушать",
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         }
                         if (downloading) {
                             OutlinedButton(onClick = viewModel::cancelDownload) {
@@ -282,6 +322,9 @@ fun BookScreen(
             itemsIndexed(state.chapters, key = { _, chapter -> chapter.id }) { index, chapter ->
                 ChapterRow(
                     chapter = chapter,
+                    number = if (own) ListenRules.chapterNumber(chapter, index, own) else null,
+                    now = here && playback.chapterId == chapter.id,
+                    paused = !playback.isPlaying,
                     onClick = {
                         if (chapter.isPlayable) {
                             viewModel.play(index)
@@ -293,6 +336,56 @@ fun BookScreen(
                 )
             }
         }
+
+        journal?.let { ui ->
+            ModalBottomSheet(onDismissRequest = viewModel::closeJournal) {
+                JournalSheet(ui, state.chapters)
+            }
+        }
+    }
+}
+
+@Composable
+private fun JournalSheet(ui: JournalUi, chapters: List<ChapterEntity>) {
+    Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 32.dp)) {
+        Text("Журнал прослушивания", style = MaterialTheme.typography.titleMedium)
+        Spacer(Modifier.height(8.dp))
+        when (ui) {
+            JournalUi.Loading -> CircularProgressIndicator(Modifier.padding(16.dp))
+            JournalUi.Offline -> Text(
+                "Журнал доступен только онлайн",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            is JournalUi.Rows -> if (ui.rows.isEmpty()) {
+                Text("Событий пока нет", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else {
+                val now = System.currentTimeMillis()
+                LazyColumn {
+                    items(ui.rows) { e -> JournalRow(e, chapters, now) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun JournalRow(e: ListenJournalEntry, chapters: List<ChapterEntity>, now: Long) {
+    // событие, не сдвинувшее место, — бледнее, как на сайте
+    val alpha = if (e.applied) 1f else 0.5f
+    val title = chapters.firstOrNull { it.position == e.n }?.title
+    Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+        Text(
+            "${ListenRules.whenText((e.at * 1000).toLong(), now)} · ${e.device}",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = alpha),
+        )
+        Text(
+            "${ListenRules.journalKind(e)} · ${ListenRules.chapterLabel(e.n, title)} · ${ListenRules.clock(e.pos_ms)}",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = alpha),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -323,10 +416,20 @@ private fun ownStatus(book: BookEntity, chapters: List<ChapterEntity>): String? 
 }
 
 @Composable
-private fun ChapterRow(chapter: ChapterEntity, onClick: () -> Unit) {
+private fun ChapterRow(
+    chapter: ChapterEntity,
+    number: Int?,
+    now: Boolean,
+    paused: Boolean,
+    onClick: () -> Unit,
+) {
     val waiting = !chapter.isPlayable
+    val back = if (now) {
+        Modifier.background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(8.dp))
+    } else Modifier
     Row(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 10.dp),
+        modifier = Modifier.fillMaxWidth().then(back).clickable(onClick = onClick)
+            .padding(vertical = 10.dp, horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -349,10 +452,19 @@ private fun ChapterRow(chapter: ChapterEntity, onClick: () -> Unit) {
             )
             else -> Spacer(Modifier.size(18.dp))
         }
+        number?.let {
+            Text(
+                "$it",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.width(28.dp),
+            )
+        }
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                chapter.title,
+                (if (now) (if (paused) "❚❚ " else "▶ ") else "") + chapter.title,
                 style = MaterialTheme.typography.bodyMedium,
+                fontWeight = if (now) FontWeight.SemiBold else null,
                 color = if (waiting) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f) else MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

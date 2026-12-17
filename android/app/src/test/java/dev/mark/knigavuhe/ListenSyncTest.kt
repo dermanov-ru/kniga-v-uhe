@@ -7,6 +7,7 @@ import dev.mark.knigavuhe.data.remote.ListenEvent
 import dev.mark.knigavuhe.data.remote.ListenState
 import dev.mark.knigavuhe.sync.ListenRules
 import dev.mark.knigavuhe.sync.PlayAction
+import dev.mark.knigavuhe.sync.ResumePoint
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -94,8 +95,39 @@ class ListenSyncTest {
         val mine = ListenRules.lastLine(ListenState(n = 5, pos_ms = 760_000, device = "d:me", device_name = "Pixel",
             at = at / 1000.0), me = "d:me", now = now)
         assertEquals("Последний раз: Pixel (это устройство) · глава 5, 12:40 · сегодня 21:10", mine)
+        val titled = ListenRules.lastLine(ListenState(n = 5, pos_ms = 760_000, device_name = "Pixel", at = at / 1000.0),
+            now = now, title = "Собор")
+        assertEquals("Последний раз: Pixel · глава 5 «Собор», 12:40 · сегодня 21:10", titled)
         val yesterday = Calendar.getInstance().apply { set(2026, 10, 4, 9, 5) }.timeInMillis
         assertEquals("вчера 09:05", ListenRules.whenText(yesterday, now))
+    }
+
+    @Test
+    fun continueButton() {
+        // на этом устройстве — 10 с назад, но не в минус
+        assertEquals(50_000L, ListenRules.stepBack(60_000))
+        assertEquals(0L, ListenRules.stepBack(4_000))
+        assertEquals("Слушать с начала", ListenRules.continueLabel(null))
+        assertEquals("Продолжить · гл. 34, 12:05", ListenRules.continueLabel(ResumePoint(34, 725_000)))
+        val local = ResumePoint(3, 10_000)
+        // последним слушало другое устройство — его место с сервера
+        assertEquals(ResumePoint(5, 760_000), ListenRules.resumePoint(where("jump"), local))
+        // последним было это устройство — своё сохранённое место
+        val mine = api.parseWhere("""{"state":{"n":5,"pos_ms":760000,"device":"d:me"},"advice":"local","me":"d:me"}""")
+        assertEquals(local, ListenRules.resumePoint(mine, local))
+        assertEquals(ResumePoint(5, 760_000), ListenRules.resumePoint(mine, null))
+        // нет сети — своё место; ничего нет — с начала
+        assertEquals(local, ListenRules.resumePoint(null, local))
+        assertNull(ListenRules.resumePoint(null, null))
+    }
+
+    @Test
+    fun chapterNumberIsServerN() {
+        // служебные главы пропущены: у своей книги номер = position (как в журнале), а не порядковый
+        assertEquals(7, ListenRules.chapterNumber(ch(7, true), 0, own = true))
+        assertEquals(1, ListenRules.chapterNumber(ch(7, true), 0, own = false))
+        assertEquals("34. Глава", ListenRules.chapterLabel(34, "Глава"))
+        assertEquals("34", ListenRules.chapterLabel(34, null))
     }
 
     /** Миграция 4→5 и очередь: seq растёт, подтверждённые удаляются, старые данные целы. */

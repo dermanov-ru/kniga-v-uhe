@@ -1,0 +1,38 @@
+[
+  {
+    "applied": true,
+    "at": 0,
+    "device": "Chrome · Linux",
+    "device_id": "s:DEVICE",
+    "kind": "claim",
+    "late_s": 0.0,
+    "n": 1,
+    "pos_ms": 15000,
+    "received": 0,
+    "speed": 1.0
+  },
+  {
+    "applied": true,
+    "at": 0,
+    "device": "Телефон",
+    "device_id": "d:DEVICE",
+    "kind": "tick",
+    "late_s": 0.0,
+    "n": 1,
+    "pos_ms": 15000,
+    "received": 0,
+    "speed": 1.0
+  },
+  {
+    "applied": true,
+    "at": 0,
+    "device": "Телефон",
+    "device_id": "d:DEVICE",
+    "kind": "play",
+    "late_s": 0.0,
+    "n": 1,
+    "pos_ms": 10000,
+    "received": 0,
+    "speed": 1.0
+  }
+]

@@ -71,6 +71,20 @@ data class ClaimReply(val n: Int = 1, val pos_ms: Long = 0)
 @Serializable
 data class ControlReply(val stop: Boolean = false, val book: String = "", val by: String = "")
 
+/** Строка журнала `GET /v1/listen/{book}/journal`: только события этого человека. */
+@Serializable
+data class ListenJournalEntry(
+    /** секунды по часам устройства */
+    val at: Double = 0.0,
+    val device: String = "",
+    val kind: String = "",
+    val n: Int = 1,
+    val pos_ms: Long = 0,
+    val speed: Float = 1f,
+    /** false — событие не сдвинуло место: было новее или книгу держало другое устройство. */
+    val applied: Boolean = true,
+)
+
 class ListenApi(base: OkHttpClient = Http.client) {
     private val json = Json { ignoreUnknownKeys = true; isLenient = true; coerceInputValues = true; explicitNulls = false }
     private val jsonType = "application/json".toMediaType()
@@ -111,6 +125,13 @@ class ListenApi(base: OkHttpClient = Http.client) {
         runCatching { call(normal, base(conn, "/v1/listen/$book").get().build())?.let(::parseWhere) }.getOrNull()
     }
 
+    /** Ошибки сети и HTTP — исключение: экран покажет «только онлайн». */
+    suspend fun journal(conn: OwnConnection, book: String, limit: Int = 200): List<ListenJournalEntry> =
+        withContext(Dispatchers.IO) {
+            parseJournal(call(normal, base(conn, "/v1/listen/$book/journal?limit=$limit").get().build()) ?: "[]")
+        }
+
+    fun parseJournal(raw: String): List<ListenJournalEntry> = json.decodeFromString(raw)
     fun parseWhere(raw: String): ListenWhere = json.decodeFromString(raw)
     fun parseEventsReply(raw: String): ListenEventsReply = json.decodeFromString(raw)
     fun encode(events: List<ListenEvent>): String = json.encodeToString(events)

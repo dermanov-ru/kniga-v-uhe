@@ -1,5 +1,7 @@
 package dev.mark.knigavuhe.ui.player
 
+import dev.mark.knigavuhe.data.remote.OwnIds
+import dev.mark.knigavuhe.sync.ListenRules
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.ColumnScope
@@ -111,7 +113,14 @@ fun PlayerScreen(viewModel: PlayerViewModel, onBack: () -> Unit) {
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                "Глава ${state.chapterIndex + 1} из ${state.chapterCount}",
+                run {
+                    // своя книга: номер как в журнале и на сайте (серверный n), а не порядковый
+                    val own = state.bookId?.let(OwnIds::isOwn) == true
+                    val number = chapters.getOrNull(state.chapterIndex)
+                        ?.let { ListenRules.chapterNumber(it, state.chapterIndex, own) } ?: (state.chapterIndex + 1)
+                    val total = if (own) chapters.maxOfOrNull { it.position } ?: state.chapterCount else state.chapterCount
+                    "Глава $number из $total"
+                },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.clickable { showChapters = true }.padding(4.dp),
@@ -314,7 +323,10 @@ fun PlayerScreen(viewModel: PlayerViewModel, onBack: () -> Unit) {
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
                         Text(
-                            chapter.title,
+                            // своя книга — «34. Название», как в журнале; книги с сайта — как были
+                            if (state.bookId?.let(OwnIds::isOwn) == true) {
+                                ListenRules.chapterLabel(chapter.position, chapter.title)
+                            } else chapter.title,
                             color = if (index == state.chapterIndex) {
                                 MaterialTheme.colorScheme.primary
                             } else {

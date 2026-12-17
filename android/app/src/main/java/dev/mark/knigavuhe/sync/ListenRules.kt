@@ -1,6 +1,7 @@
 package dev.mark.knigavuhe.sync
 
 import dev.mark.knigavuhe.data.db.ChapterEntity
+import dev.mark.knigavuhe.data.remote.ListenJournalEntry
 import dev.mark.knigavuhe.data.remote.ListenState
 import dev.mark.knigavuhe.data.remote.ListenWhere
 import java.text.SimpleDateFormat
@@ -21,7 +22,43 @@ sealed interface PlayAction {
     data class Ask(val device: String) : PlayAction
 }
 
+/** Откуда продолжит «Продолжить»: глава n (номер на сервере = position) и место в ней. */
+data class ResumePoint(val n: Int, val posMs: Long)
+
 object ListenRules {
+
+    /** «Продолжить» на этом же устройстве — на 10 с раньше (с другого сервер отступает на минуту). */
+    const val STEP_BACK_LOCAL_MS = 10_000L
+
+    fun stepBack(posMs: Long): Long = (posMs - STEP_BACK_LOCAL_MS).coerceAtLeast(0)
+
+    /**
+     * Как на сайте: последним слушало другое устройство — его место с сервера, иначе своё
+     * сохранённое, а нет своего — серверное. null — книгу ещё не слушали.
+     */
+    fun resumePoint(where: ListenWhere?, local: ResumePoint?): ResumePoint? {
+        val state = where?.state
+        val server = state?.let { ResumePoint(it.n, it.pos_ms) }
+        if (state != null && where.me.isNotEmpty() && state.device != where.me) return server
+        return local ?: server
+    }
+
+    /** Надпись главной кнопки своей книги (значок ▶ рисует сама кнопка). */
+    fun continueLabel(point: ResumePoint?): String =
+        point?.let { "Продолжить · гл. ${it.n}, ${clock(it.posMs)}" } ?: "Слушать с начала"
+
+    /** Номер главы как в журнале и на сайте: у своей книги — серверный n (position), иначе по порядку. */
+    fun chapterNumber(chapter: ChapterEntity, index: Int, own: Boolean): Int = if (own) chapter.position else index + 1
+
+    /** «34. Название»; названия нет — просто «34». */
+    fun chapterLabel(n: Int, title: String?): String = if (title.isNullOrBlank()) "$n" else "$n. $title"
+
+    private val KINDS = mapOf("play" to "старт", "tick" to "идёт", "pause" to "пауза", "seek" to "перемотка",
+        "chapter" to "глава", "stop" to "стоп", "claim" to "перехват")
+
+    /** «пауза», «старт 1.5×» — как в журнале на сайте. */
+    fun journalKind(e: ListenJournalEntry): String =
+        (KINDS[e.kind] ?: e.kind) + if (e.speed != 0f && e.speed != 1f) " ${e.speed}×" else ""
 
     /**
      * where == null — нет сети или сервер молчал 2 с: играем со своего места.
@@ -58,12 +95,12 @@ object ListenRules {
         return if (h > 0) "%d:%02d:%02d".format(h, m, s) else "%02d:%02d".format(m, s)
     }
 
-    /** «Последний раз: Huawei P30 · глава 5, 12:40 · сегодня 21:10». */
-    fun lastLine(state: ListenState, me: String = "", now: Long = System.currentTimeMillis()): String {
+    /** «Последний раз: Huawei P30 · глава 5 «Название», 12:40 · сегодня 21:10». */
+    fun lastLine(state: ListenState, me: String = "", now: Long = System.currentTimeMillis(), title: String? = null): String {
         val whenText = whenText((state.at * 1000).toLong(), now)
         val playing = if (state.active) " · играет сейчас" else ""
         val mine = if (me.isNotEmpty() && state.device == me) " (это устройство)" else ""
-        return "Последний раз: ${state.device_name}$mine · глава ${state.n}, ${clock(state.pos_ms)} · $whenText$playing"
+        return "Последний раз: ${state.device_name}$mine · глава ${state.n}${if (title.isNullOrBlank()) "" else " «$title»"}, ${clock(state.pos_ms)} · $whenText$playing"
     }
 
     /**
