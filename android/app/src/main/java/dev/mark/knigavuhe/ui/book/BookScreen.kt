@@ -262,10 +262,9 @@ fun BookScreen(
                             onClick = {
                                 if (own) {
                                     viewModel.playContinue()
-                                    scope.launch {
-                                        continueUi.chapterIndex?.let { listState.animateScrollToItem(headerItems + it) }
-                                        onOpenPlayer()
-                                    }
+                                    // без анимации: прыжок мгновенный, по «Назад» глава уже на виду и подсвечена
+                                    continueUi.chapterIndex?.let { scope.launch { listState.scrollToItem(headerItems + it) } }
+                                    onOpenPlayer()
                                 } else {
                                     viewModel.play()
                                     onOpenPlayer()
